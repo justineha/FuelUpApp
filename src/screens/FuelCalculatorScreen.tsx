@@ -39,6 +39,7 @@ export default function FuelCalculatorScreen() {
   const [duration, setDuration] = useState('');
   const [intensity, setIntensity] = useState<'easy' | 'moderate' | 'hard'>('moderate');
   const [bodyWeight, setBodyWeight] = useState('');
+  const [preRunMeal, setPreRunMeal] = useState<'none' | 'light' | 'full'>('none');
   const [recommendation, setRecommendation] = useState<FuelRecommendation | null>(null);
   
   // Modal states
@@ -102,30 +103,43 @@ export default function FuelCalculatorScreen() {
 
   const calculateFueling = useCallback(() => {
     const runMinutes = parseInt(duration);
-    const weight = parseInt(bodyWeight) || 70;
+    const weightLbs = parseInt(bodyWeight) || 154;
+    const weight = weightLbs / 2.205; // Convert pounds to kg for calculations
     
     if (!runMinutes || runMinutes <= 0 || selectedFuels.length === 0) {
       Alert.alert('Missing Information', 'Please enter run duration and select at least one fuel source.');
       return;
     }
 
-    // Calculate total carb needs
+    // Calculate base carb needs
     let carbsPerHour = 30;
     if (intensity === 'moderate') carbsPerHour = 40;
     if (intensity === 'hard') carbsPerHour = 60;
 
     const weightFactor = weight / 70;
     carbsPerHour *= weightFactor;
-    const totalCarbs = Math.round((carbsPerHour * runMinutes) / 60);
+    let totalCarbs = Math.round((carbsPerHour * runMinutes) / 60);
+
+    // Adjust for pre-run meal
+    let mealAdjustment = 0;
+    if (preRunMeal === 'light') {
+      // Light meal provides 30-50g carbs, reduce fuel needs
+      mealAdjustment = runMinutes <= 60 ? Math.min(totalCarbs * 0.7, 40) : 30;
+    } else if (preRunMeal === 'full') {
+      // Full meal provides 60-100g carbs, significantly reduce fuel needs
+      mealAdjustment = runMinutes <= 90 ? Math.min(totalCarbs * 0.8, 60) : 50;
+    }
+
+    totalCarbs = Math.max(0, Math.round(totalCarbs - mealAdjustment));
 
     // Calculate optimal fuel breakdown
-    const fuelBreakdown = calculateOptimalFuelBreakdown(totalCarbs, selectedFuels);
+    const fuelBreakdown = totalCarbs > 0 ? calculateOptimalFuelBreakdown(totalCarbs, selectedFuels) : [];
 
     setRecommendation({
       totalCarbs,
       fuelBreakdown
     });
-  }, [duration, bodyWeight, intensity, selectedFuels]);
+  }, [duration, bodyWeight, intensity, selectedFuels, preRunMeal]);
 
   const calculateOptimalFuelBreakdown = (totalCarbs: number, fuels: FuelItem[]) => {
     // Sort fuels by carbs per serving (descending) for optimal distribution
@@ -294,11 +308,11 @@ export default function FuelCalculatorScreen() {
 
             <View className="mb-6">
               <Text className="text-lg font-semibold text-gray-900 mb-3">
-                Body Weight (kg) - Optional
+                Body Weight (lbs) - Optional
               </Text>
               <TextInput
                 className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-4 text-lg"
-                placeholder="e.g., 70"
+                placeholder="e.g., 154"
                 value={bodyWeight}
                 onChangeText={setBodyWeight}
                 keyboardType="numeric"
@@ -306,7 +320,7 @@ export default function FuelCalculatorScreen() {
               />
             </View>
 
-            <View className="mb-8">
+            <View className="mb-6">
               <Text className="text-lg font-semibold text-gray-900 mb-3">
                 Run Intensity
               </Text>
@@ -324,6 +338,56 @@ export default function FuelCalculatorScreen() {
                     <Text className={cn("font-semibold capitalize", getIntensityTextColor(level))}>
                       {level}
                     </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
+            {/* Pre-Run Meal Selection */}
+            <View className="mb-8">
+              <Text className="text-lg font-semibold text-gray-900 mb-3">
+                Pre-Run Meal
+              </Text>
+              <Text className="text-sm text-gray-600 mb-4">
+                Did you eat before your run? This affects how much fuel you'll need.
+              </Text>
+              <View className="space-y-3">
+                {[
+                  { key: 'none', label: 'No meal', desc: 'Running on empty or just coffee', emoji: '🚫' },
+                  { key: 'light', label: 'Light snack', desc: 'Banana, toast, or small snack (1-2 hrs before)', emoji: '🍌' },
+                  { key: 'full', label: 'Full meal', desc: 'Substantial meal like oatmeal or bagel (2-4 hrs before)', emoji: '🥯' }
+                ].map((meal) => (
+                  <Pressable
+                    key={meal.key}
+                    onPress={() => setPreRunMeal(meal.key as 'none' | 'light' | 'full')}
+                    className={cn(
+                      "p-4 rounded-xl border-2 active:opacity-70",
+                      preRunMeal === meal.key 
+                        ? "bg-green-50 border-green-500" 
+                        : "bg-gray-50 border-gray-200"
+                    )}
+                    hitSlop={{ top: 2, bottom: 2, left: 2, right: 2 }}
+                  >
+                    <View className="flex-row items-center">
+                      <Text className="text-2xl mr-3">{meal.emoji}</Text>
+                      <View className="flex-1">
+                        <Text className={cn(
+                          "font-semibold mb-1",
+                          preRunMeal === meal.key ? "text-green-900" : "text-gray-900"
+                        )}>
+                          {meal.label}
+                        </Text>
+                        <Text className={cn(
+                          "text-sm",
+                          preRunMeal === meal.key ? "text-green-700" : "text-gray-600"
+                        )}>
+                          {meal.desc}
+                        </Text>
+                      </View>
+                      {preRunMeal === meal.key && (
+                        <Ionicons name="checkmark-circle" size={24} color="#10B981" />
+                      )}
+                    </View>
                   </Pressable>
                 ))}
               </View>
@@ -360,12 +424,41 @@ export default function FuelCalculatorScreen() {
                   <Text className="text-2xl font-bold text-blue-600 mb-2">
                     {recommendation.totalCarbs}g carbohydrates needed
                   </Text>
-                  <Text className="text-gray-600 text-base">
+                  <Text className="text-gray-600 text-base mb-2">
                     Based on your {duration}-minute {intensity} intensity run
                   </Text>
+                  {preRunMeal !== 'none' && (
+                    <View className="bg-green-100 rounded-lg p-3 mt-2">
+                      <View className="flex-row items-center">
+                        <Ionicons name="checkmark-circle" size={16} color="#10B981" />
+                        <Text className="text-green-800 text-sm font-semibold ml-2">
+                          Pre-run meal accounted for
+                        </Text>
+                      </View>
+                      <Text className="text-green-700 text-xs mt-1">
+                        {preRunMeal === 'light' 
+                          ? 'Reduced fuel needs due to light snack consumed before run'
+                          : 'Significantly reduced fuel needs due to full meal consumed before run'
+                        }
+                      </Text>
+                    </View>
+                  )}
+                  {recommendation.totalCarbs === 0 && (
+                    <View className="bg-blue-100 rounded-lg p-3 mt-2">
+                      <View className="flex-row items-center">
+                        <Ionicons name="happy" size={16} color="#3B82F6" />
+                        <Text className="text-blue-800 text-sm font-semibold ml-2">
+                          No additional fuel needed!
+                        </Text>
+                      </View>
+                      <Text className="text-blue-700 text-xs mt-1">
+                        Your pre-run meal provides enough energy for this duration. Just stay hydrated!
+                      </Text>
+                    </View>
+                  )}
                 </View>
 
-                {recommendation.fuelBreakdown.map((fuel) => (
+                {recommendation.fuelBreakdown.length > 0 && recommendation.fuelBreakdown.map((fuel) => (
                   <View key={fuel.item.id} className="bg-white rounded-lg p-4 mb-3 border border-gray-100">
                     <View className="flex-row items-center justify-between">
                       <View className="flex-row items-center flex-1">
