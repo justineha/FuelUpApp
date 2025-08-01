@@ -8,33 +8,57 @@ import { POPULAR_FUELS, getCategoryIcon, getCategoryColor } from '../utils/fuelD
 import { useFuelStore } from '../state/fuelStore';
 
 const getFuelEmoji = (fuel: FuelItem): string => {
-  if (fuel.brand?.toLowerCase().includes('gu')) return '🧪';
-  if (fuel.brand?.toLowerCase().includes('clif')) return '🍫';
-  if (fuel.brand?.toLowerCase().includes('gatorade')) return '🥤';
-  if (fuel.brand?.toLowerCase().includes('maurten')) return '💧';
-  if (fuel.name.toLowerCase().includes('banana')) return '🍌';
-  if (fuel.name.toLowerCase().includes('date')) return '🟤';
-  if (fuel.name.toLowerCase().includes('pop-tart')) return '🧇';
-  if (fuel.name.toLowerCase().includes('gummy')) return '🐻';
-  if (fuel.name.toLowerCase().includes('sour')) return '🍬';
-  if (fuel.name.toLowerCase().includes('pretzel')) return '🥨';
-  if (fuel.name.toLowerCase().includes('orange')) return '🍊';
-  if (fuel.name.toLowerCase().includes('apple')) return '🍎';
-  if (fuel.name.toLowerCase().includes('raisin')) return '🍇';
-  
-  switch (fuel.category) {
-    case 'gel': return '🧪';
-    case 'chew': return '🟦';
-    case 'drink': return '🥤';
-    case 'natural': return '🍃';
-    case 'snack': return '🍪';
-    default: return '⚡';
+  try {
+    const brandLower = fuel.brand?.toLowerCase() || '';
+    const nameLower = fuel.name?.toLowerCase() || '';
+    
+    if (brandLower.includes('gu')) return '🧪';
+    if (brandLower.includes('clif')) return '🍫';
+    if (brandLower.includes('gatorade')) return '🥤';
+    if (brandLower.includes('maurten')) return '💧';
+    if (nameLower.includes('banana')) return '🍌';
+    if (nameLower.includes('date')) return '🟤';
+    if (nameLower.includes('pop-tart')) return '🧇';
+    if (nameLower.includes('gummy')) return '🐻';
+    if (nameLower.includes('sour')) return '🍬';
+    if (nameLower.includes('pretzel')) return '🥨';
+    if (nameLower.includes('orange')) return '🍊';
+    if (nameLower.includes('apple')) return '🍎';
+    if (nameLower.includes('raisin')) return '🍇';
+    
+    switch (fuel.category) {
+      case 'gel': return '🧪';
+      case 'chew': return '🟦';
+      case 'drink': return '🥤';
+      case 'natural': return '🍃';
+      case 'snack': return '🍪';
+      default: return '⚡';
+    }
+  } catch (error) {
+    return '⚡';
   }
 };
 
 export default function FuelCalculatorScreen() {
   const insets = useSafeAreaInsets();
-  const { selectedFuels, customFuels, addSelectedFuel, removeSelectedFuel, addCustomFuel } = useFuelStore();
+  
+  // Add error handling for store
+  let selectedFuels: FuelItem[] = [];
+  let customFuels: FuelItem[] = [];
+  let addSelectedFuel: (fuel: FuelItem) => void = () => {};
+  let removeSelectedFuel: (fuelId: string) => void = () => {};
+  let addCustomFuel: (fuel: Omit<FuelItem, 'id' | 'isCustom'>) => void = () => {};
+  
+  try {
+    const store = useFuelStore();
+    selectedFuels = store.selectedFuels;
+    customFuels = store.customFuels;
+    addSelectedFuel = store.addSelectedFuel;
+    removeSelectedFuel = store.removeSelectedFuel;
+    addCustomFuel = store.addCustomFuel;
+  } catch (error) {
+    console.error('Store error:', error);
+  }
   
   const [duration, setDuration] = useState('');
   const [intensity, setIntensity] = useState<'easy' | 'moderate' | 'hard'>('moderate');
@@ -57,10 +81,25 @@ export default function FuelCalculatorScreen() {
     calories: ''
   });
 
-  const allFuels = [...POPULAR_FUELS, ...customFuels];
-  const filteredFuels = selectedCategory === 'all' 
-    ? allFuels 
-    : allFuels.filter(fuel => fuel.category === selectedCategory);
+  const allFuels = React.useMemo(() => {
+    try {
+      return [...POPULAR_FUELS, ...customFuels];
+    } catch (error) {
+      console.error('Error loading fuels:', error);
+      return customFuels;
+    }
+  }, [customFuels]);
+  
+  const filteredFuels = React.useMemo(() => {
+    try {
+      return selectedCategory === 'all' 
+        ? allFuels 
+        : allFuels.filter(fuel => fuel.category === selectedCategory);
+    } catch (error) {
+      console.error('Error filtering fuels:', error);
+      return [];
+    }
+  }, [selectedCategory, allFuels]);
 
   const handleRemoveFuel = useCallback((fuelId: string) => {
     removeSelectedFuel(fuelId);
