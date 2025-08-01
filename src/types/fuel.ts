@@ -23,4 +23,6 @@ export interface FuelPlan {
 export interface FuelRecommendation {
   targetCarbs: number;
   fuelPlans: FuelPlan[];
+  runMinutes: number;
+  fuelingStartTime: number;
 }

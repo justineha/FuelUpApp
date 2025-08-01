@@ -149,25 +149,53 @@ export default function FuelCalculatorScreen() {
       return;
     }
 
-    // Calculate total carb needs
-    let carbsPerHour = 30;
-    if (intensity === 'moderate') carbsPerHour = 40;
-    if (intensity === 'hard') carbsPerHour = 60;
+    // Proper sports nutrition guidelines based on research:
+    // - No fueling needed for runs under 75 minutes
+    // - 30-60g carbs per hour for runs 75 minutes to 2.5 hours
+    // - Up to 90g carbs per hour for ultra-endurance (2.5+ hours)
+    // - Start fueling at 45-75 minutes into the run, not immediately
+    
+    let totalCarbs = 0;
+    const runHours = runMinutes / 60;
+    
+    if (runMinutes < 75) {
+      // No additional fueling needed for runs under 75 minutes
+      totalCarbs = 0;
+    } else if (runMinutes <= 90) {
+      // 75-90 minutes: 1 gel or equivalent (15-25g carbs)
+      totalCarbs = intensity === 'hard' ? 25 : intensity === 'moderate' ? 20 : 15;
+    } else if (runMinutes <= 120) {
+      // 90-120 minutes: 1-2 gels (20-40g carbs total)
+      const baseCarbs = intensity === 'hard' ? 35 : intensity === 'moderate' ? 30 : 25;
+      totalCarbs = Math.round(baseCarbs);
+    } else if (runMinutes <= 180) {
+      // 2-3 hours: 30-50g carbs per hour after first hour
+      const fuelingHours = (runMinutes - 75) / 60; // Start fueling after 75 minutes
+      let carbsPerHour = intensity === 'hard' ? 45 : intensity === 'moderate' ? 40 : 35;
+      totalCarbs = Math.round(fuelingHours * carbsPerHour);
+    } else {
+      // 3+ hours (ultra distance): 50-70g carbs per hour after first hour
+      const fuelingHours = (runMinutes - 75) / 60;
+      let carbsPerHour = intensity === 'hard' ? 65 : intensity === 'moderate' ? 55 : 50;
+      totalCarbs = Math.round(fuelingHours * carbsPerHour);
+    }
 
-    const weightFactor = weight / 70;
-    carbsPerHour *= weightFactor;
-    const totalCarbs = Math.round((carbsPerHour * runMinutes) / 60);
+    // Slight adjustment for body weight (more conservative)
+    const weightFactor = Math.max(0.85, Math.min(1.15, weight / 70));
+    totalCarbs = Math.round(totalCarbs * weightFactor);
 
     // Calculate fuel plans
-    const fuelPlans = calculateFuelPlans(totalCarbs, selectedFuels);
+    const fuelPlans = calculateFuelPlans(totalCarbs, selectedFuels, runMinutes);
 
     setRecommendation({
       targetCarbs: totalCarbs,
-      fuelPlans
+      fuelPlans,
+      runMinutes,
+      fuelingStartTime: Math.max(45, Math.min(75, runMinutes * 0.3)) // Start between 45-75 min
     });
   }, [duration, bodyWeight, intensity, selectedFuels]);
 
-  const calculateFuelPlans = (targetCarbs: number, fuels: FuelItem[]) => {
+  const calculateFuelPlans = (targetCarbs: number, fuels: FuelItem[], runMinutes: number) => {
     const plans: {
       type: 'combination' | 'single-source';
       totalCarbs: number;
