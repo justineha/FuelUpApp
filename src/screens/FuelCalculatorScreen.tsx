@@ -7,6 +7,31 @@ import { FuelItem, FuelRecommendation } from '../types/fuel';
 import { POPULAR_FUELS, getCategoryIcon, getCategoryColor } from '../utils/fuelDatabase';
 import { useFuelStore } from '../state/fuelStore';
 
+const getFuelEmoji = (fuel: FuelItem): string => {
+  if (fuel.brand?.toLowerCase().includes('gu')) return '🧪';
+  if (fuel.brand?.toLowerCase().includes('clif')) return '🍫';
+  if (fuel.brand?.toLowerCase().includes('gatorade')) return '🥤';
+  if (fuel.brand?.toLowerCase().includes('maurten')) return '💧';
+  if (fuel.name.toLowerCase().includes('banana')) return '🍌';
+  if (fuel.name.toLowerCase().includes('date')) return '🟤';
+  if (fuel.name.toLowerCase().includes('pop-tart')) return '🧇';
+  if (fuel.name.toLowerCase().includes('gummy')) return '🐻';
+  if (fuel.name.toLowerCase().includes('sour')) return '🍬';
+  if (fuel.name.toLowerCase().includes('pretzel')) return '🥨';
+  if (fuel.name.toLowerCase().includes('orange')) return '🍊';
+  if (fuel.name.toLowerCase().includes('apple')) return '🍎';
+  if (fuel.name.toLowerCase().includes('raisin')) return '🍇';
+  
+  switch (fuel.category) {
+    case 'gel': return '🧪';
+    case 'chew': return '🟦';
+    case 'drink': return '🥤';
+    case 'natural': return '🍃';
+    case 'snack': return '🍪';
+    default: return '⚡';
+  }
+};
+
 export default function FuelCalculatorScreen() {
   const insets = useSafeAreaInsets();
   const { selectedFuels, customFuels, addSelectedFuel, removeSelectedFuel, addCustomFuel } = useFuelStore();
@@ -54,7 +79,10 @@ export default function FuelCalculatorScreen() {
   }, []);
 
   const handleOpenCustomForm = useCallback(() => {
-    setShowCustomFuelForm(true);
+    setShowFuelSelector(false);
+    setTimeout(() => {
+      setShowCustomFuelForm(true);
+    }, 300);
   }, []);
 
   const handleCloseCustomForm = useCallback(() => {
@@ -67,6 +95,9 @@ export default function FuelCalculatorScreen() {
       servingSize: '',
       calories: ''
     });
+    setTimeout(() => {
+      setShowFuelSelector(true);
+    }, 300);
   }, []);
 
   const calculateFueling = useCallback(() => {
@@ -152,7 +183,18 @@ export default function FuelCalculatorScreen() {
       calories: parseInt(customFuelForm.calories) || 0
     });
 
-    handleCloseCustomForm();
+    setShowCustomFuelForm(false);
+    setCustomFuelForm({
+      name: '',
+      brand: '',
+      category: 'gel',
+      carbsPerServing: '',
+      servingSize: '',
+      calories: ''
+    });
+    setTimeout(() => {
+      setShowFuelSelector(true);
+    }, 300);
   }, [customFuelForm, addCustomFuel, handleCloseCustomForm]);
 
   const handleIntensityChange = useCallback((level: 'easy' | 'moderate' | 'hard') => {
@@ -324,31 +366,59 @@ export default function FuelCalculatorScreen() {
                 </View>
 
                 {recommendation.fuelBreakdown.map((fuel) => (
-                  <View key={fuel.item.id} className="bg-white rounded-lg p-4 mb-3">
+                  <View key={fuel.item.id} className="bg-white rounded-lg p-4 mb-3 border border-gray-100">
                     <View className="flex-row items-center justify-between">
                       <View className="flex-row items-center flex-1">
-                        <View 
-                          className="w-10 h-10 rounded-full items-center justify-center mr-3"
-                          style={{ backgroundColor: getCategoryColor(fuel.item.category) }}
-                        >
-                          <Ionicons name={getCategoryIcon(fuel.item.category) as any} size={20} color="white" />
+                        <View className="mr-3 items-center">
+                          <Text className="text-3xl mb-1">{getFuelEmoji(fuel.item)}</Text>
+                          <View 
+                            className="w-6 h-6 rounded-full items-center justify-center"
+                            style={{ backgroundColor: getCategoryColor(fuel.item.category) }}
+                          >
+                            <Text className="text-white text-xs font-bold">{fuel.quantity}</Text>
+                          </View>
                         </View>
                         <View className="flex-1">
-                          <Text className="font-semibold text-gray-900">
+                          <Text className="font-semibold text-gray-900 text-base">
                             {fuel.item.brand ? `${fuel.item.brand} ${fuel.item.name}` : fuel.item.name}
                           </Text>
-                          <Text className="text-sm text-gray-600">
+                          <Text className="text-sm text-gray-600 mb-1">
                             {fuel.item.carbsPerServing}g carbs per {fuel.item.servingSize}
+                          </Text>
+                          <View className="flex-row items-center">
+                            <Text className="text-xs text-blue-600 font-semibold mr-2">
+                              Total: {fuel.totalCarbs}g carbs
+                            </Text>
+                            <Text className="text-xs text-gray-500">
+                              • {fuel.item.calories * fuel.quantity} cal
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+                      <View className="items-center">
+                        <Text className="text-2xl font-bold text-blue-600 mb-1">
+                          {fuel.quantity}x
+                        </Text>
+                        <View className="bg-blue-100 px-2 py-1 rounded-full">
+                          <Text className="text-xs font-semibold text-blue-700">
+                            {Math.round((fuel.totalCarbs / recommendation.totalCarbs) * 100)}%
                           </Text>
                         </View>
                       </View>
-                      <View className="items-end">
-                        <Text className="text-xl font-bold text-blue-600">
-                          {fuel.quantity}x
-                        </Text>
-                        <Text className="text-sm text-gray-600">
-                          {fuel.totalCarbs}g carbs
-                        </Text>
+                    </View>
+                    
+                    {/* Visual fuel representation */}
+                    <View className="mt-3 flex-row items-center">
+                      <Text className="text-gray-500 text-xs mr-2">Fuel timing:</Text>
+                      <View className="flex-row flex-1">
+                        {Array.from({ length: fuel.quantity }, (_, i) => (
+                          <View key={i} className="flex-row items-center mr-1">
+                            <Text className="text-lg">{getFuelEmoji(fuel.item)}</Text>
+                            {i < fuel.quantity - 1 && (
+                              <Text className="text-gray-400 text-xs mx-1">→</Text>
+                            )}
+                          </View>
+                        ))}
                       </View>
                     </View>
                   </View>
