@@ -12,20 +12,53 @@ const getFuelEmoji = (fuel: FuelItem): string => {
     const brandLower = fuel.brand?.toLowerCase() || '';
     const nameLower = fuel.name?.toLowerCase() || '';
     
+    // Brand-specific emojis
     if (brandLower.includes('gu')) return '🧪';
     if (brandLower.includes('clif')) return '🍫';
     if (brandLower.includes('gatorade')) return '🥤';
     if (brandLower.includes('maurten')) return '💧';
+    if (brandLower.includes('honey stinger')) return '🍯';
+    if (brandLower.includes('skratch')) return '🥤';
+    if (brandLower.includes('tailwind')) return '💨';
+    if (brandLower.includes('powerbar')) return '⚡';
+    if (brandLower.includes('nuun')) return '💊';
+    if (brandLower.includes('science in sport') || brandLower.includes('sis')) return '🔬';
+    if (brandLower.includes('hammer')) return '🔨';
+    if (brandLower.includes('spring energy')) return '🌱';
+    if (brandLower.includes('huma')) return '🌾';
+    if (brandLower.includes('untapped')) return '🍁';
+    
+    // Name-specific emojis
     if (nameLower.includes('banana')) return '🍌';
     if (nameLower.includes('date')) return '🟤';
     if (nameLower.includes('pop-tart')) return '🧇';
     if (nameLower.includes('gummy')) return '🐻';
-    if (nameLower.includes('sour')) return '🍬';
+    if (nameLower.includes('sour patch')) return '🍬';
+    if (nameLower.includes('swedish fish')) return '🐟';
+    if (nameLower.includes('skittles')) return '🌈';
+    if (nameLower.includes('starburst')) return '⭐';
+    if (nameLower.includes('jelly bean')) return '🫘';
     if (nameLower.includes('pretzel')) return '🥨';
     if (nameLower.includes('orange')) return '🍊';
     if (nameLower.includes('apple')) return '🍎';
     if (nameLower.includes('raisin')) return '🍇';
+    if (nameLower.includes('fig')) return '🫐';
+    if (nameLower.includes('apricot')) return '🍑';
+    if (nameLower.includes('grape')) return '🍇';
+    if (nameLower.includes('watermelon')) return '🍉';
+    if (nameLower.includes('coconut')) return '🥥';
+    if (nameLower.includes('maple')) return '🍁';
+    if (nameLower.includes('honey')) return '🍯';
+    if (nameLower.includes('graham')) return '🍪';
+    if (nameLower.includes('animal crackers')) return '🐾';
+    if (nameLower.includes('goldfish')) return '🐠';
+    if (nameLower.includes('rice')) return '🍚';
+    if (nameLower.includes('potato')) return '🥔';
+    if (nameLower.includes('sweet potato')) return '🍠';
+    if (nameLower.includes('oatmeal')) return '🥣';
+    if (nameLower.includes('pb') || nameLower.includes('peanut')) return '🥜';
     
+    // Category fallbacks
     switch (fuel.category) {
       case 'gel': return '🧪';
       case 'chew': return '🟦';
