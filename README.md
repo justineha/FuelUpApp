@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-FuelUp is a  applicatmobileion designed to solve the problem of fueling strategy for runners during long-distance runs. The app provides personalized fuel recommendations based on available nutrition options, helping runners avoid energy crashes and optimize their performance through proper carbohydrate intake.
+FuelUp is a  mobile application designed to solve the problem of fueling strategy for runners during long-distance runs. The app provides personalized fuel recommendations based on available nutrition options, helping runners avoid energy crashes and optimize their performance through proper carbohydrate intake.
 
 **Problem Statement:** Most runners struggle with fueling during long runs - they either under-fuel and crash, or over-fuel and feel sluggish. Information surrounding fueling isn't widely represented in popular running apps like Strava and Runna. They also don't account for what runners actually have available.
 
