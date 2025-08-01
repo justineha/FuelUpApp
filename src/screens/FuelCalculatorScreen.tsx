@@ -396,7 +396,7 @@ export default function FuelCalculatorScreen() {
 
             <View className="mb-6">
               <Text className="text-lg font-semibold text-gray-900 mb-3">
-                Body Weight (lbs) - Optional
+                Body Weight (kg) - Optional
               </Text>
               <TextInput
                 className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-4 text-lg"
@@ -577,19 +577,7 @@ export default function FuelCalculatorScreen() {
 
                       {/* Plan Items */}
                       <View className="p-4">
-                        {plan.type === 'combination' && plan.items.length > 1 ? (
-                          <View className="bg-green-100 p-3 rounded-lg mb-4 border border-green-300">
-                            <Text className="text-green-800 font-bold text-center text-sm">
-                              ✅ Use ALL items below TOGETHER
-                            </Text>
-                          </View>
-                        ) : (
-                          <View className="bg-blue-100 p-3 rounded-lg mb-4 border border-blue-300">
-                            <Text className="text-blue-800 font-bold text-center text-sm">
-                              🎯 Use ONLY this fuel source
-                            </Text>
-                          </View>
-                        )}
+
                         
                         {plan.items.map((fuel) => (
                           <View key={fuel.item.id} className="flex-row items-center p-3 mb-2 bg-gray-50 rounded-lg">
