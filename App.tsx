@@ -38,7 +38,7 @@ export default function App() {
             name="Welcome"
             component={WelcomeScreen}
             options={{
-              title: "Runner Fuel Calculator",
+              headerShown: false,
               headerLargeTitle: true,
               headerStyle: {
                 backgroundColor: "#ffffff",
@@ -53,7 +53,7 @@ export default function App() {
             name="FuelCalculator"
             component={FuelCalculatorScreen}
             options={{
-              title: "Calculate Fuel Needs",
+              title: "FuelUp Calculator",
               headerStyle: {
                 backgroundColor: "#ffffff",
               },

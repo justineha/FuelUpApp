@@ -20,7 +20,7 @@ export default function WelcomeScreen() {
             <Ionicons name="flash" size={48} color="#3B82F6" />
           </View>
           <Text className="text-4xl font-bold text-gray-900 text-center mb-4">
-            Fuel Your Run
+            FuelUp
           </Text>
           <Text className="text-xl text-gray-600 text-center leading-relaxed">
             Ever wonder if you're fueling enough for your long runs?
@@ -53,7 +53,7 @@ export default function WelcomeScreen() {
                   Maintain Energy Levels
                 </Text>
                 <Text className="text-gray-600">
-                  Avoid the dreaded bonk and keep your energy steady throughout your entire run
+                  Keep your energy steady and strong throughout your entire run
                 </Text>
               </View>
             </View>
