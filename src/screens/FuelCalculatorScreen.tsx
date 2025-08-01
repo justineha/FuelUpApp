@@ -142,83 +142,104 @@ export default function FuelCalculatorScreen() {
 
   const calculateFueling = useCallback(() => {
     const runMinutes = parseInt(duration);
-    const weightLbs = parseInt(bodyWeight) || 154;
-    const weight = weightLbs / 2.205; // Convert pounds to kg for calculations
+    const weight = parseInt(bodyWeight) || 70;
     
     if (!runMinutes || runMinutes <= 0 || selectedFuels.length === 0) {
       Alert.alert('Missing Information', 'Please enter run duration and select at least one fuel source.');
       return;
     }
 
-    // Calculate base carb needs
+    // Calculate total carb needs
     let carbsPerHour = 30;
     if (intensity === 'moderate') carbsPerHour = 40;
     if (intensity === 'hard') carbsPerHour = 60;
 
     const weightFactor = weight / 70;
     carbsPerHour *= weightFactor;
-    let totalCarbs = Math.round((carbsPerHour * runMinutes) / 60);
+    const totalCarbs = Math.round((carbsPerHour * runMinutes) / 60);
 
-    // Adjust for pre-run meal
-    let mealAdjustment = 0;
-    if (preRunMeal === 'light') {
-      // Light meal provides 30-50g carbs, reduce fuel needs
-      mealAdjustment = runMinutes <= 60 ? Math.min(totalCarbs * 0.7, 40) : 30;
-    } else if (preRunMeal === 'full') {
-      // Full meal provides 60-100g carbs, significantly reduce fuel needs
-      mealAdjustment = runMinutes <= 90 ? Math.min(totalCarbs * 0.8, 60) : 50;
-    }
-
-    totalCarbs = Math.max(0, Math.round(totalCarbs - mealAdjustment));
-
-    // Calculate optimal fuel breakdown
-    const fuelBreakdown = totalCarbs > 0 ? calculateOptimalFuelBreakdown(totalCarbs, selectedFuels) : [];
+    // Calculate fuel plans
+    const fuelPlans = calculateFuelPlans(totalCarbs, selectedFuels);
 
     setRecommendation({
-      totalCarbs,
-      fuelBreakdown
+      targetCarbs: totalCarbs,
+      fuelPlans
     });
-  }, [duration, bodyWeight, intensity, selectedFuels, preRunMeal]);
+  }, [duration, bodyWeight, intensity, selectedFuels]);
 
-  const calculateOptimalFuelBreakdown = (totalCarbs: number, fuels: FuelItem[]) => {
-    // Sort fuels by carbs per serving (descending) for optimal distribution
-    const sortedFuels = [...fuels].sort((a, b) => b.carbsPerServing - a.carbsPerServing);
-    const breakdown: { item: FuelItem; quantity: number; totalCarbs: number }[] = [];
-    let remainingCarbs = totalCarbs;
+  const calculateFuelPlans = (targetCarbs: number, fuels: FuelItem[]) => {
+    const plans: {
+      type: 'combination' | 'single-source';
+      totalCarbs: number;
+      items: { item: FuelItem; quantity: number; totalCarbs: number }[];
+      description: string;
+    }[] = [];
 
-    for (const fuel of sortedFuels) {
-      if (remainingCarbs <= 0) break;
+    // Plan 1: Single fuel source plans (each fuel by itself)
+    fuels.forEach(fuel => {
+      const quantity = Math.ceil(targetCarbs / fuel.carbsPerServing);
+      const totalCarbs = quantity * fuel.carbsPerServing;
       
-      const quantity = Math.floor(remainingCarbs / fuel.carbsPerServing);
-      if (quantity > 0) {
-        const carbsFromThisFuel = quantity * fuel.carbsPerServing;
-        breakdown.push({
-          item: fuel,
-          quantity,
-          totalCarbs: carbsFromThisFuel
-        });
-        remainingCarbs -= carbsFromThisFuel;
+      plans.push({
+        type: 'single-source',
+        totalCarbs,
+        items: [{ item: fuel, quantity, totalCarbs }],
+        description: `Use only ${fuel.brand ? fuel.brand + ' ' + fuel.name : fuel.name}`
+      });
+    });
+
+    // Plan 2: Optimal combination plan (use all selected fuels together)
+    if (fuels.length > 1) {
+      const sortedFuels = [...fuels].sort((a, b) => b.carbsPerServing - a.carbsPerServing);
+      const combinationItems: { item: FuelItem; quantity: number; totalCarbs: number }[] = [];
+      let remainingCarbs = targetCarbs;
+
+      for (const fuel of sortedFuels) {
+        if (remainingCarbs <= 0) break;
+        
+        const quantity = Math.floor(remainingCarbs / fuel.carbsPerServing);
+        if (quantity > 0) {
+          const carbsFromThisFuel = quantity * fuel.carbsPerServing;
+          combinationItems.push({
+            item: fuel,
+            quantity,
+            totalCarbs: carbsFromThisFuel
+          });
+          remainingCarbs -= carbsFromThisFuel;
+        }
       }
+
+      // If there are still remaining carbs, add one more serving of the best fuel
+      if (remainingCarbs > 0 && sortedFuels.length > 0) {
+        const bestFuel = sortedFuels.find(f => f.carbsPerServing >= remainingCarbs) || sortedFuels[sortedFuels.length - 1];
+        const existingEntry = combinationItems.find(b => b.item.id === bestFuel.id);
+        
+        if (existingEntry) {
+          existingEntry.quantity += 1;
+          existingEntry.totalCarbs += bestFuel.carbsPerServing;
+        } else {
+          combinationItems.push({
+            item: bestFuel,
+            quantity: 1,
+            totalCarbs: bestFuel.carbsPerServing
+          });
+        }
+      }
+
+      const combinationTotal = combinationItems.reduce((sum, item) => sum + item.totalCarbs, 0);
+      
+      plans.push({
+        type: 'combination',
+        totalCarbs: combinationTotal,
+        items: combinationItems,
+        description: 'Optimal mix using all your selected fuels'
+      });
     }
 
-    // If there are still remaining carbs, add one more serving of the most suitable fuel
-    if (remainingCarbs > 0 && sortedFuels.length > 0) {
-      const bestFuel = sortedFuels.find(f => f.carbsPerServing >= remainingCarbs) || sortedFuels[sortedFuels.length - 1];
-      const existingEntry = breakdown.find(b => b.item.id === bestFuel.id);
-      
-      if (existingEntry) {
-        existingEntry.quantity += 1;
-        existingEntry.totalCarbs += bestFuel.carbsPerServing;
-      } else {
-        breakdown.push({
-          item: bestFuel,
-          quantity: 1,
-          totalCarbs: bestFuel.carbsPerServing
-        });
-      }
-    }
-
-    return breakdown;
+    // Sort plans by how close they are to target and return top 3
+    return plans
+      .sort((a, b) => Math.abs(a.totalCarbs - targetCarbs) - Math.abs(b.totalCarbs - targetCarbs))
+      .slice(0, 3);
   };
 
   const addCustomFuelHandler = useCallback(() => {
@@ -455,13 +476,13 @@ export default function FuelCalculatorScreen() {
                 <View className="flex-row items-center mb-4">
                   <Ionicons name="calculator" size={24} color="#3B82F6" />
                   <Text className="text-xl font-bold text-gray-900 ml-2">
-                    Your Personalized Fuel Plan
+                    Your Fuel Options
                   </Text>
                 </View>
 
                 <View className="bg-white rounded-lg p-4 mb-4">
                   <Text className="text-2xl font-bold text-blue-600 mb-2">
-                    {recommendation.totalCarbs}g carbohydrates needed
+                    {recommendation.targetCarbs}g carbohydrates needed
                   </Text>
                   <Text className="text-gray-600 text-base mb-2">
                     Based on your {duration}-minute {intensity} intensity run
@@ -497,58 +518,67 @@ export default function FuelCalculatorScreen() {
                   )}
                 </View>
 
-                {recommendation.fuelBreakdown.length > 0 && recommendation.fuelBreakdown.map((fuel) => (
-                  <View key={fuel.item.id} className="bg-white rounded-lg p-4 mb-3 border border-gray-100">
-                    <View className="flex-row items-center justify-between">
-                      <View className="flex-row items-center flex-1">
-                        <View className="mr-3 items-center">
-                          <Text className="text-3xl mb-1">{getFuelEmoji(fuel.item)}</Text>
-                          <View 
-                            className="w-6 h-6 rounded-full items-center justify-center"
-                            style={{ backgroundColor: getCategoryColor(fuel.item.category) }}
-                          >
-                            <Text className="text-white text-xs font-bold">{fuel.quantity}</Text>
-                          </View>
-                        </View>
-                        <View className="flex-1">
-                          <Text className="font-semibold text-gray-900 text-base">
-                            {fuel.item.brand ? `${fuel.item.brand} ${fuel.item.name}` : fuel.item.name}
-                          </Text>
-                          <Text className="text-sm text-gray-600 mb-1">
-                            {fuel.item.carbsPerServing}g carbs per {fuel.item.servingSize}
-                          </Text>
-                          <View className="flex-row items-center">
-                            <Text className="text-xs text-blue-600 font-semibold mr-2">
-                              Total: {fuel.totalCarbs}g carbs
+                <Text className="text-lg font-bold text-gray-900 mb-4 mt-4">
+                  Choose ONE of these fueling strategies:
+                </Text>
+
+                {recommendation.fuelPlans && recommendation.fuelPlans.map((plan, planIndex) => (
+                  <View key={planIndex} className="mb-6">
+                    <View className="bg-white rounded-lg border-2 border-gray-200 overflow-hidden">
+                      {/* Plan Header */}
+                      <View className={cn(
+                        "p-4 border-b border-gray-200",
+                        plan.type === 'combination' ? "bg-green-50" : "bg-blue-50"
+                      )}>
+                        <View className="flex-row items-center justify-between">
+                          <View className="flex-1">
+                            <Text className="text-lg font-bold text-gray-900 mb-1">
+                              Option {planIndex + 1}: {plan.type === 'combination' ? '🔥 Mix Strategy' : '⚡ Single Fuel'}
                             </Text>
-                            <Text className="text-xs text-gray-500">
-                              • {fuel.item.calories * fuel.quantity} cal
+                            <Text className="text-sm text-gray-600">
+                              {plan.description}
+                            </Text>
+                          </View>
+                          <View className="items-center">
+                            <Text className="text-xl font-bold text-blue-600">
+                              {plan.totalCarbs}g
                             </Text>
                           </View>
                         </View>
                       </View>
-                      <View className="items-center">
-                        <Text className="text-2xl font-bold text-blue-600 mb-1">
-                          {fuel.quantity}x
-                        </Text>
-                        <View className="bg-blue-100 px-2 py-1 rounded-full">
-                          <Text className="text-xs font-semibold text-blue-700">
-                            {Math.round((fuel.totalCarbs / recommendation.totalCarbs) * 100)}%
-                          </Text>
-                        </View>
-                      </View>
-                    </View>
-                    
-                    {/* Visual fuel representation */}
-                    <View className="mt-3 flex-row items-center">
-                      <Text className="text-gray-500 text-xs mr-2">Fuel timing:</Text>
-                      <View className="flex-row flex-1">
-                        {Array.from({ length: fuel.quantity }, (_, i) => (
-                          <View key={i} className="flex-row items-center mr-1">
-                            <Text className="text-lg">{getFuelEmoji(fuel.item)}</Text>
-                            {i < fuel.quantity - 1 && (
-                              <Text className="text-gray-400 text-xs mx-1">→</Text>
-                            )}
+
+                      {/* Plan Items */}
+                      <View className="p-4">
+                        {plan.type === 'combination' && plan.items.length > 1 ? (
+                          <View className="bg-green-100 p-3 rounded-lg mb-4 border border-green-300">
+                            <Text className="text-green-800 font-bold text-center text-sm">
+                              ✅ Use ALL items below TOGETHER
+                            </Text>
+                          </View>
+                        ) : (
+                          <View className="bg-blue-100 p-3 rounded-lg mb-4 border border-blue-300">
+                            <Text className="text-blue-800 font-bold text-center text-sm">
+                              🎯 Use ONLY this fuel source
+                            </Text>
+                          </View>
+                        )}
+                        
+                        {plan.items.map((fuel) => (
+                          <View key={fuel.item.id} className="flex-row items-center p-3 mb-2 bg-gray-50 rounded-lg">
+                            <Text className="text-3xl mr-3">{getFuelEmoji(fuel.item)}</Text>
+                            
+                            <View className="flex-1">
+                              <Text className="font-semibold text-gray-900">
+                                {fuel.item.brand ? `${fuel.item.brand} ${fuel.item.name}` : fuel.item.name}
+                              </Text>
+                              <Text className="text-sm text-gray-600">
+                                {fuel.quantity} servings • {fuel.totalCarbs}g carbs • {fuel.item.calories * fuel.quantity} cal
+                              </Text>
+                            </View>
+
+                            <Text className="text-2xl font-bold text-blue-600">
+                              {fuel.quantity}x
+                            </Text>
                           </View>
                         ))}
                       </View>
@@ -564,10 +594,11 @@ export default function FuelCalculatorScreen() {
                     </Text>
                   </View>
                   <Text className="text-amber-800 text-sm">
-                    • Start fueling 30-60 minutes into your run
-                    {'\n'}• Consume fuel every 15-30 minutes during longer runs
-                    {'\n'}• Practice your fueling strategy during training runs
-                    {'\n'}• Always pair with adequate hydration
+                    • Pick ONE strategy that matches what you have available
+                    {'\n'}• "Mix Strategy" = eat all items together throughout your run
+                    {'\n'}• "Single Fuel" = use only that one fuel source
+                    {'\n'}• Start fueling 30-60 minutes into longer runs
+                    {'\n'}• Practice your chosen strategy during training runs
                   </Text>
                 </View>
               </View>

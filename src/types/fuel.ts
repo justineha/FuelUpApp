@@ -9,11 +9,18 @@ export interface FuelItem {
   isCustom?: boolean;
 }
 
-export interface FuelRecommendation {
+export interface FuelPlan {
+  type: 'combination' | 'single-source';
   totalCarbs: number;
-  fuelBreakdown: {
+  items: {
     item: FuelItem;
     quantity: number;
     totalCarbs: number;
   }[];
+  description: string;
+}
+
+export interface FuelRecommendation {
+  targetCarbs: number;
+  fuelPlans: FuelPlan[];
 }
