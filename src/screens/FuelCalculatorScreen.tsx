@@ -12,16 +12,24 @@ interface FuelRecommendation {
 
 export default function FuelCalculatorScreen() {
   const insets = useSafeAreaInsets();
-  const [duration, setDuration] = useState('');
+  const [miles, setMiles] = useState('');
   const [intensity, setIntensity] = useState<'easy' | 'moderate' | 'hard'>('moderate');
   const [bodyWeight, setBodyWeight] = useState('');
   const [recommendation, setRecommendation] = useState<FuelRecommendation | null>(null);
 
   const calculateFueling = () => {
-    const runMinutes = parseInt(duration);
-    const weight = parseInt(bodyWeight) || 70; // Default 70kg if not provided
+    const runMiles = parseFloat(miles);
+    const weightLbs = parseInt(bodyWeight) || 154; // Default 154lbs (70kg) if not provided
+    const weightKg = weightLbs / 2.205; // Convert pounds to kg
     
-    if (!runMinutes || runMinutes <= 0) return;
+    if (!runMiles || runMiles <= 0) return;
+
+    // Estimate run duration based on miles and intensity
+    let paceMinutesPerMile = 9; // Base moderate pace
+    if (intensity === 'easy') paceMinutesPerMile = 10;
+    if (intensity === 'hard') paceMinutesPerMile = 7.5;
+    
+    const runMinutes = runMiles * paceMinutesPerMile;
 
     // Carb needs based on duration and intensity
     let carbsPerHour = 30; // Base for easy runs
@@ -29,7 +37,7 @@ export default function FuelCalculatorScreen() {
     if (intensity === 'hard') carbsPerHour = 60;
 
     // Adjust for body weight (larger athletes need more fuel)
-    const weightFactor = weight / 70;
+    const weightFactor = weightKg / 70;
     carbsPerHour *= weightFactor;
 
     const totalCarbs = Math.round((carbsPerHour * runMinutes) / 60);
@@ -80,16 +88,16 @@ export default function FuelCalculatorScreen() {
           </Text>
         </View>
 
-        {/* Duration Input */}
+        {/* Miles Input */}
         <View className="mb-6">
           <Text className="text-lg font-semibold text-gray-900 mb-3">
-            Run Duration (minutes)
+            Run Distance (miles)
           </Text>
           <TextInput
             className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-4 text-lg"
-            placeholder="e.g., 30, 60, 120"
-            value={duration}
-            onChangeText={setDuration}
+            placeholder="e.g., 3, 6.2, 13.1, 26.2"
+            value={miles}
+            onChangeText={setMiles}
             keyboardType="numeric"
             placeholderTextColor="#9CA3AF"
           />
@@ -98,11 +106,11 @@ export default function FuelCalculatorScreen() {
         {/* Body Weight Input */}
         <View className="mb-6">
           <Text className="text-lg font-semibold text-gray-900 mb-3">
-            Body Weight (kg) - Optional
+            Body Weight (lbs) - Optional
           </Text>
           <TextInput
             className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-4 text-lg"
-            placeholder="e.g., 70"
+            placeholder="e.g., 154"
             value={bodyWeight}
             onChangeText={setBodyWeight}
             keyboardType="numeric"
@@ -137,7 +145,7 @@ export default function FuelCalculatorScreen() {
         <Pressable
           onPress={calculateFueling}
           className="bg-blue-500 py-4 rounded-xl mb-8"
-          disabled={!duration}
+          disabled={!miles}
         >
           <Text className="text-white text-center text-lg font-semibold">
             Calculate Fuel Needs
@@ -160,7 +168,7 @@ export default function FuelCalculatorScreen() {
                 {recommendation.carbs}g carbohydrates
               </Text>
               <Text className="text-gray-600 text-base">
-                Total carbs needed for your {duration}-minute run
+                Total carbs needed for your {miles}-mile run
               </Text>
             </View>
 
